@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECU Library Management System | INF 2101</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            ecu: {
+              crimson: '#9E1B32',
+              crimsonDark: '#7A1325',
+              crimsonLight: '#FDF2F4',
+              navy: '#1E293B',
+              slate: '#334155',
+              gold: '#D97706'
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box Container (Replaces alert() completely) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Academic Navigation Header -->
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        
+        <!-- University & Project Branding -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-ecu-crimson text-white flex items-center justify-center shadow-md shrink-0">
+            <i class="fa-solid fa-landmark text-xl"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-ecu-crimson bg-ecu-crimsonLight px-2 py-0.5 rounded-md">
+                Egyptian Chinese University (ECU)
+              </span>
+              <span class="text-xs font-medium text-slate-500 hidden sm:inline">
+                Faculty of Computers &amp; Information Systems • [INF 2101]
+              </span>
+            </div>
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+              Library Management System
+            </h1>
+          </div>
+        </div>
+
+        <!-- Role Switcher & Simulated System Date (NFR-03 Security & UC-06 Testing) -->
+        <div class="flex flex-wrap items-center gap-3 justify-between md:justify-end">
+          
+          <!-- System Date Control (Helps demonstrate UC-06 Overdue Books live) -->
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+            <i class="fa-regular fa-calendar text-slate-500"></i>
+            <span class="text-slate-500 font-medium hidden sm:inline">System Date:</span>
+            <input type="date" id="system-date-input" class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer" title="Change system date to test Overdue Books (UC-06)" />
+          </div>
+
+          <!-- Actor / Role Switcher (Librarian vs Student) -->
+          <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="role-librarian-btn" onclick="switchRole('Librarian')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-ecu-crimson text-white shadow-sm">
+              <i class="fa-solid fa-user-shield"></i>
+              <span>Librarian</span>
+            </button>
+            <button id="role-student-btn" onclick="switchRole('Student')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+              <i class="fa-solid fa-user-graduate"></i>
+              <span>Student</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Role Status Banner (Includes Active Student Selector when in Student Mode) -->
+    <div id="role-banner" class="bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div id="role-banner-icon" class="w-10 h-10 rounded-xl bg-ecu-crimson flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+          <i class="fa-solid fa-user-shield text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="role-banner-title" class="font-bold text-base sm:text-lg">Librarian Administrative Portal</h2>
+            <span id="role-badge" class="text-[11px] font-semibold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+              Authorized Access (NFR-03)
+            </span>
+          </div>
+          <p id="role-banner-desc" class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            Full access to Add Books (UC-01), Search (UC-02), Borrow (UC-03), Return (UC-04), Check Availability (UC-05), and Overdue Reports (UC-06).
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Side Controls: Student Identity Selector (Student Mode) & Reset Button -->
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div id="student-selector-box" class="hidden flex items-center gap-2 bg-white/10 border border-white/20 rounded-xl px-3 py-1.5">
+          <i class="fa-solid fa-id-card text-sky-300 text-xs"></i>
+          <label for="active-student-select" class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Logged in as:</label>
+          <select id="active-student-select" onchange="handleActiveStudentChange(this.value)" class="bg-slate-900 text-white text-xs font-bold rounded-lg px-2.5 py-1 border border-white/20 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer">
+            <!-- Populated dynamically with D2 Students -->
+          </select>
+          <span id="active-student-quota-badge" class="text-[11px] font-extrabold bg-sky-500/20 text-sky-200 border border-sky-400/30 px-2 py-0.5 rounded-md">
+            0 / 3 Books
+          </span>
+        </div>
+
+        <button onclick="resetDemoData()" class="text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 px-3 py-2 rounded-xl font-medium transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Reset Demo Data</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Summary Stats Dashboard -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Total Books -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Books (D1)</p>
+          <p id="stat-total-books" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Cataloged items</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-book"></i>
+        </div>
+      </div>
+
+      <!-- Available Books -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Available</p>
+          <p id="stat-available-books" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Ready for loan</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+      </div>
+
+      <!-- Borrowed Books -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Borrowed</p>
+          <p id="stat-borrowed-books" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Active loans (D3)</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-hand-holding-hand"></i>
+        </div>
+      </div>
+
+      <!-- Overdue Books -->
+      <div id="overdue-stat-card" onclick="handleOverdueCardClick()" class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-rose-300 transition group">
+        <div>
+          <p class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Overdue (UC-06)</p>
+          <p id="stat-overdue-books" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">0</p>
+          <p id="overdue-stat-subtext" class="text-xs text-rose-500 font-medium mt-1 group-hover:underline">View overdue list &rarr;</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (Mapped directly to Use Cases & DFD Processes per Actor) -->
+    <nav class="bg-white rounded-2xl p-1.5 border border-slate-200 shadow-sm flex flex-wrap gap-1.5" aria-label="System Modules">
+      <button data-tab="search" onclick="setActiveTab('search')" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-ecu-crimson text-white shadow-sm">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Search &amp; Availability</span>
+        <span class="hidden md:inline text-[10px] opacity-80">(UC-02/05)</span>
+      </button>
+
+      <!-- Shared by both Student and Librarian per Use Case Diagram Fig 3.1 & Context Diagram Fig 4.1 -->
+      <button data-tab="borrow-return" onclick="setActiveTab('borrow-return')" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+        <i class="fa-solid fa-right-left"></i>
+        <span>Borrow &amp; Return</span>
+        <span class="hidden md:inline text-[10px] opacity-80">(UC-03/04)</span>
+      </button>
+
+      <button data-tab="add-book" onclick="setActiveTab('add-book')" class="tab-btn librarian-only flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+        <i class="fa-solid fa-plus-circle"></i>
+        <span>Add New Book</span>
+        <span class="hidden md:inline text-[10px] opacity-80">(UC-01)</span>
+      </button>
+
+      <button data-tab="overdue" onclick="setActiveTab('overdue')" class="tab-btn librarian-only flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>Overdue Books</span>
+        <span id="nav-overdue-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+      </button>
+
+      <button data-tab="datastores" onclick="setActiveTab('datastores')" class="tab-btn librarian-only flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+        <i class="fa-solid fa-database"></i>
+        <span>Students &amp; Data Stores</span>
+        <span class="hidden md:inline text-[10px] opacity-80">(D1-D3)</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: SEARCH BOOKS & CHECK AVAILABILITY (FR-02, FR-05, UC-02, 05, 07) -->
+    <!-- ===================================================================== -->
+    <section id="tab-search" class="tab-panel space-y-5">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-lg font-bold text-slate-900">Book Search &amp; Availability Check</h3>
+              <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">FR-02 • FR-05 • UC-02 • UC-05</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Search books by <strong>Book ID</strong>, <strong>Title</strong>, or <strong>Author</strong> to check real-time availability status.
+            </p>
+          </div>
+
+          <!-- Status Filter -->
+          <div class="flex items-center gap-2">
+            <label for="status-filter" class="text-xs font-semibold text-slate-600">Status:</label>
+            <select id="status-filter" onchange="renderBooksCatalog()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-ecu-crimson">
+              <option value="ALL">All Books</option>
+              <option value="Available">Available Only</option>
+              <option value="Borrowed">Borrowed Only</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Search Input Bar -->
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
+          <input
+            type="text"
+            id="book-search-input"
+            oninput="renderBooksCatalog()"
+            placeholder="Enter Book ID (e.g., BK-101), Book Title, or Author Name..."
+            class="w-full pl-11 pr-24 py-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-ecu-crimson focus:border-ecu-crimson transition"
+          />
+          <button
+            id="clear-search-btn"
+            onclick="clearSearch()"
+            class="hidden absolute inset-y-2 right-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition"
+          >
+            Clear
+          </button>
+        </div>
+
+        <!-- Books Catalog Table -->
+        <div id="books-table-wrapper" class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <th class="py-3.5 px-4">Book ID</th>
+                <th class="py-3.5 px-4">Title</th>
+                <th class="py-3.5 px-4">Author</th>
+                <th class="py-3.5 px-4">Availability Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="books-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- UC-07: Show No Results Message Empty State -->
+        <div id="no-results-state" class="hidden py-12 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+          <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl mb-3">
+            <i class="fa-solid fa-book-open"></i>
+          </div>
+          <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md mb-2">
+            UC-07 Extension Flow
+          </span>
+          <h4 class="text-lg font-bold text-slate-900">No matching book found</h4>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+            No books in Data Store (D1) matched your search query. Please check the spelling or try searching by another title, author, or Book ID.
+          </p>
+          <button onclick="clearSearch()" class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-ecu-crimson hover:bg-ecu-crimsonDark text-white text-xs font-semibold rounded-xl shadow-sm transition">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>Reset Search &amp; View All Books</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: BORROW & RETURN OPERATIONS (FR-03, FR-04, UC-03, UC-04)        -->
+    <!-- ===================================================================== -->
+    <section id="tab-borrow-return" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      <!-- Left Card: Borrow Book (FR-03 / UC-03) -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="border-b border-slate-100 pb-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="borrow-card-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">
+                <i class="fa-solid fa-book-medical"></i>
+              </span>
+              <span>Record Book Borrowing</span>
+            </h3>
+            <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-md">FR-03 • UC-03</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1.5">
+            Enforces library rules: Book must be <strong>Available</strong> (UC-05), Student max <strong>3 active books</strong>, automatic <strong>14-day</strong> loan period, and deposit/ID verification.
+          </p>
+        </div>
+
+        <form id="borrow-form" onsubmit="handleBorrowBook(event)" class="space-y-4">
+          <!-- Student Selection / ID -->
+          <div>
+            <label for="borrow-student-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Student ID (Data Store D2) *
+            </label>
+            <input
+              list="students-datalist"
+              id="borrow-student-id"
+              required
+              placeholder="Select or enter Student ID (e.g., 692600537)"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+            />
+            <datalist id="students-datalist"></datalist>
+            <p id="borrow-student-preview" class="text-xs text-slate-500 mt-1">Select a registered ECU student (Max 3 books allowed).</p>
+          </div>
+
+          <!-- Book Selection / ID -->
+          <div>
+            <label for="borrow-book-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Book ID (Data Store D1) *
+            </label>
+            <input
+              list="books-datalist"
+              id="borrow-book-id"
+              required
+              placeholder="Select or enter Book ID (e.g., BK-101)"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+            />
+            <datalist id="books-datalist"></datalist>
+            <p id="borrow-book-preview" class="text-xs text-slate-500 mt-1">System automatically verifies book availability (UC-05).</p>
+          </div>
+
+          <!-- Borrow Date & Auto Return Date (+14 days) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="borrow-date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Borrow Date *
+              </label>
+              <input
+                type="date"
+                id="borrow-date"
+                required
+                onchange="updateCalculatedReturnDate()"
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+              />
+            </div>
+            <div>
+              <label for="return-due-date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Due Date (+14 Days Rule)
+              </label>
+              <input
+                type="date"
+                id="return-due-date"
+                readonly
+                class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 cursor-not-allowed"
+              />
+            </div>
+          </div>
+
+          <!-- Deposit / University ID / Money Requirement (Phase 1 Section 1.2 Business Requirements) -->
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="deposit-type" class="text-xs font-bold text-slate-800">Deposit / Collateral Type (Section 1.2):</label>
+              <select id="deposit-type" class="bg-white border border-amber-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 focus:outline-none">
+                <option value="University ID Card">University ID Card</option>
+                <option value="Security Cash Deposit">Security Cash Deposit</option>
+                <option value="National ID">National ID</option>
+              </select>
+            </div>
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                id="deposit-verified"
+                required
+                class="mt-0.5 w-4 h-4 rounded text-ecu-crimson focus:ring-ecu-crimson border-slate-300"
+              />
+              <div class="text-xs">
+                <span id="deposit-label-title" class="font-bold text-slate-800 block">Student Deposit / University ID Collected *</span>
+                <span class="text-slate-600">
+                  Per library policy (Section 1.2), student must leave a deposit, ID, or money until the book is returned.
+                </span>
+              </div>
+            </label>
+          </div>
+
+          <button type="submit" id="borrow-submit-btn" class="w-full py-3 px-4 bg-ecu-crimson hover:bg-ecu-crimsonDark text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-check-circle"></i>
+            <span>Confirm Book Borrowing</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Right Card: Return Book (FR-04 / UC-04) -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5 flex flex-col justify-between">
+        <div class="space-y-5">
+          <div class="border-b border-slate-100 pb-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="return-card-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </span>
+                <span>Record Book Return</span>
+              </h3>
+              <span class="text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 rounded-md">FR-04 • UC-04</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1.5">
+              Validates active loan record in Data Store (D3), detects late returns (Alternative Flow 4a), releases ID/deposit, and restores book status to <strong>Available</strong>.
+            </p>
+          </div>
+
+          <form id="return-form" onsubmit="handleReturnBook(event)" class="space-y-4">
+            <div>
+              <label for="return-student-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Student ID *
+              </label>
+              <input
+                list="students-datalist"
+                id="return-student-id"
+                required
+                placeholder="Enter returning Student ID (e.g., 692501043)"
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+              />
+            </div>
+
+            <div>
+              <label for="return-book-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Book ID *
+              </label>
+              <input
+                list="borrowed-books-datalist"
+                id="return-book-id"
+                required
+                placeholder="Enter borrowed Book ID (e.g., BK-102)"
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+              />
+              <datalist id="borrowed-books-datalist"></datalist>
+            </div>
+
+            <div>
+              <label for="actual-return-date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Actual Return Date *
+              </label>
+              <input
+                type="date"
+                id="actual-return-date"
+                required
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+              />
+            </div>
+
+            <button type="submit" id="return-submit-btn" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-box-archive"></i>
+              <span>Complete Book Return &amp; Release Deposit</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Quick Active Loans List (Filtered to Active Student in Student Mode, All Active Loans in Librarian Mode) -->
+        <div class="pt-4 border-t border-slate-100">
+          <h4 id="active-loans-list-heading" class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Currently Active Loans (Quick Fill)</h4>
+          <div id="quick-active-loans" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: ADD NEW BOOK (FR-01 / UC-01 - Librarian Only)                  -->
+    <!-- ===================================================================== -->
+    <section id="tab-add-book" class="tab-panel hidden max-w-2xl mx-auto">
+      <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div class="border-b border-slate-100 pb-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">Add New Book to Library</h3>
+            <span class="text-xs font-semibold bg-ecu-crimsonLight text-ecu-crimson px-2.5 py-1 rounded-md">FR-01 • UC-01 • Process 1.0</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            Enter new book details to store in Data Store <strong>D1 (Books)</strong>. System validates completeness (3a) and prevents duplicate Book IDs (3b).
+          </p>
+        </div>
+
+        <form id="add-book-form" onsubmit="handleAddBook(event)" class="space-y-4">
+          <div>
+            <label for="new-book-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Book ID *
+            </label>
+            <input
+              type="text"
+              id="new-book-id"
+              placeholder="e.g., BK-109"
+              class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+            />
+          </div>
+
+          <div>
+            <label for="new-book-title" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Book Title *
+            </label>
+            <input
+              type="text"
+              id="new-book-title"
+              placeholder="e.g., Artificial Intelligence: A Modern Approach"
+              class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+            />
+          </div>
+
+          <div>
+            <label for="new-book-author" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Author Name *
+            </label>
+            <input
+              type="text"
+              id="new-book-author"
+              placeholder="e.g., Stuart Russell & Peter Norvig"
+              class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+            />
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between text-xs">
+            <span class="text-slate-600 font-medium">Initial Availability Status (Post-condition):</span>
+            <span class="inline-flex items-center gap-1.5 font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              Available
+            </span>
+          </div>
+
+          <div class="pt-2 flex items-center gap-3">
+            <button type="submit" class="flex-1 py-3 px-5 bg-ecu-crimson hover:bg-ecu-crimsonDark text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus"></i>
+              <span>Save Book to Catalog (D1)</span>
+            </button>
+            <button type="reset" class="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">
+              Clear
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: DISPLAY OVERDUE BOOKS (FR-06 / UC-06 - Librarian Only)         -->
+    <!-- ===================================================================== -->
+    <section id="tab-overdue" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-lg font-bold text-slate-900">Overdue Books Report</h3>
+              <span class="text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md">FR-06 • UC-06 • Process 4.0</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Compares active borrowing return dates in Data Store (D3) against current system date (<strong id="overdue-ref-date"></strong>).
+            </p>
+          </div>
+
+          <!-- Quick Simulation Helper for Presentation -->
+          <div class="flex items-center gap-2">
+            <button onclick="advanceSystemDate(15)" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Advance system clock by 15 days to simulate overdue deadlines">
+              <i class="fa-solid fa-forward-fast"></i>
+              <span>Simulate +15 Days</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Overdue Table -->
+        <div id="overdue-table-wrapper" class="overflow-x-auto rounded-xl border border-rose-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-rose-50 border-b border-rose-200 text-xs font-bold text-rose-900 uppercase tracking-wider">
+                <th class="py-3.5 px-4">Book ID &amp; Title</th>
+                <th class="py-3.5 px-4">Student ID &amp; Name</th>
+                <th class="py-3.5 px-4">Borrow Date</th>
+                <th class="py-3.5 px-4">Due Date</th>
+                <th class="py-3.5 px-4">Days Overdue</th>
+                <th class="py-3.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="overdue-table-body" class="divide-y divide-rose-100 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Alternative Flow 3a: No Overdue Books -->
+        <div id="no-overdue-state" class="hidden py-12 px-4 text-center bg-emerald-50/50 rounded-2xl border border-dashed border-emerald-300">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl mb-3">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-md mb-2">
+            UC-06 Alternative Flow 3a
+          </span>
+          <h4 class="text-lg font-bold text-slate-900">No overdue books found</h4>
+          <p class="text-sm text-slate-600 max-w-md mx-auto mt-1">
+            All currently borrowed books are within their 14-day return deadline as of the current system date.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: STUDENTS & DFD DATA STORES VIEW (D1, D2, D3)                   -->
+    <!-- ===================================================================== -->
+    <section id="tab-datastores" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Register New Student Form (Data Store D2) -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 h-fit">
+          <div class="border-b border-slate-100 pb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded">Data Store D2</span>
+            <h3 class="text-base font-bold text-slate-900 mt-1">Register ECU Student</h3>
+            <p class="text-xs text-slate-500">Add student info (Student ID, Name) to allow book borrowing.</p>
+          </div>
+
+          <form id="add-student-form" onsubmit="handleAddStudent(event)" class="space-y-3.5">
+            <div>
+              <label for="new-student-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Student ID *
+              </label>
+              <input
+                type="text"
+                id="new-student-id"
+                required
+                placeholder="e.g., 692501200"
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+              />
+            </div>
+            <div>
+              <label for="new-student-name" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Full Name *
+              </label>
+              <input
+                type="text"
+                id="new-student-name"
+                required
+                placeholder="e.g., Omar Khaled Hassan"
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-ecu-crimson"
+              />
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-user-plus"></i>
+              <span>Add Student Record (D2)</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Data Store D2: Students Table -->
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">D2: Registered Students &amp; Loan Quotas</h3>
+              <p class="text-xs text-slate-500">Tracks borrowed books count against the 3-book maximum library rule.</p>
+            </div>
+            <span id="d2-count-badge" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">0 Students</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-4">Student ID</th>
+                  <th class="py-3 px-4">Student Name</th>
+                  <th class="py-3 px-4">Borrowed Count</th>
+                  <th class="py-3 px-4">Eligibility</th>
+                </tr>
+              </thead>
+              <tbody id="students-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Store D3: Borrowing Records Log -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">D3: Borrowing Records Transaction Log</h3>
+            <p class="text-xs text-slate-500">Complete audit trail of active and returned book loans (Student ID, Book ID, Borrow Date, Return Date).</p>
+          </div>
+          <span id="d3-count-badge" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">0 Records</span>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-4">Loan ID</th>
+                <th class="py-3 px-4">Student</th>
+                <th class="py-3 px-4">Book</th>
+                <th class="py-3 px-4">Borrow Date</th>
+                <th class="py-3 px-4">Due Date</th>
+                <th class="py-3 px-4">Returned On</th>
+                <th class="py-3 px-4">Status</th>
+              </tr>
+            </thead>
+            <tbody id="records-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Academic Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-10 py-5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        <strong class="text-slate-700">Egyptian Chinese University (ECU)</strong> — Faculty of Computers and Information Systems
+      </div>
+      <div>
+        Course: <strong class="text-slate-700">System Analysis and Design [INF 2101]</strong> • Supervised by Dr. Haitham Farouk &amp; TA Retaj Abdelrahman
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC (Data Stores D1, D2, D3 & Use Cases)     -->
+  <!-- ===================================================================== -->
+  <script>
+    // Helper: Format Date to YYYY-MM-DD
+    function formatDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Helper: Add days to YYYY-MM-DD string
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      date.setDate(date.getDate() + days);
+      return formatDate(date);
+    }
+
+    // Helper: Calculate difference in days (dateA - dateB)
+    function diffDays(dateStrA, dateStrB) {
+      const [y1, m1, d1] = dateStrA.split('-').map(Number);
+      const [y2, m2, d2] = dateStrB.split('-').map(Number);
+      const t1 = Date.UTC(y1, m1 - 1, d1);
+      const t2 = Date.UTC(y2, m2 - 1, d2);
+      return Math.floor((t1 - t2) / (1000 * 60 * 60 * 24));
+    }
+
+    // Default Reference Today Date
+    const INITIAL_TODAY = '2026-12-07';
+
+    // Initial Seed Data matching Phase 1-4 Documentation (D1: Books, D2: Students, D3: Borrowing Records)
+    function getInitialState() {
+      return {
+        currentRole: 'Librarian', // 'Librarian' or 'Student'
+        activeStudentId: '692501043', // Default logged-in student when switching to Student mode
+        activeTab: 'search',
+        systemDate: INITIAL_TODAY,
+        // D1: Books (Book ID, Title, Author, Status)
+        books: [
+          { id: 'BK-101', title: 'Systems Analysis and Design (5th Ed.)', author: 'Alan Dennis, Barbara Haley Wixom & Roberta M. Roth', status: 'Available' },
+          { id: 'BK-102', title: 'Clean Code: A Handbook of Agile Software Craftsmanship', author: 'Robert C. Martin', status: 'Borrowed' },
+          { id: 'BK-103', title: 'Introduction to Algorithms (CLRS)', author: 'Thomas H. Cormen', status: 'Borrowed' },
+          { id: 'BK-104', title: 'Database System Concepts', author: 'Abraham Silberschatz', status: 'Available' },
+          { id: 'BK-105', title: 'Operating System Concepts', author: 'Peter Baer Galvin', status: 'Available' },
+          { id: 'BK-106', title: 'Computer Networking: A Top-Down Approach', author: 'James F. Kurose & Keith W. Ross', status: 'Borrowed' },
+          { id: 'BK-107', title: 'Software Engineering (10th Ed.)', author: 'Ian Sommerville', status: 'Available' },
+          { id: 'BK-108', title: 'Design Patterns: Elements of Reusable Object-Oriented Software', author: 'Erich Gamma et al.', status: 'Available' }
+        ],
+        // D2: Students (Student ID, Name, borrowedCount) - Including ECU Project Team Members
+        students: [
+          { id: '692600537', name: 'Mohamed Said Shaaban', borrowedCount: 1 },
+          { id: '692500817', name: 'Mohamed Sameh Ghomem', borrowedCount: 1 },
+          { id: '692501043', name: 'Kareem Amir Ekram Wadea', borrowedCount: 1 },
+          { id: '692501056', name: 'Ezzat Walid Ezzat Sadiq', borrowedCount: 0 },
+          { id: '692501176', name: 'Salah Elden Ibrahim', borrowedCount: 0 },
+          { id: '692500268', name: 'Ahmed Haitham Samy', borrowedCount: 0 },
+          { id: '692501190', name: 'Yassin Nabil', borrowedCount: 0 }
+        ],
+        // D3: Borrowing Records (Loan ID, Student ID, Book ID, Borrow Date, Due Date, Actual Return Date, Deposit Held)
+        borrowingRecords: [
+          {
+            loanId: 'LN-001',
+            studentId: '692501043',
+            bookId: 'BK-102',
+            borrowDate: '2026-11-15',
+            dueDate: '2026-11-29', // Overdue relative to 2026-12-07 (8 days late!)
+            actualReturnDate: null,
+            depositVerified: true,
+            depositType: 'University ID Card'
+          },
+          {
+            loanId: 'LN-002',
+            studentId: '692500817',
+            bookId: 'BK-103',
+            borrowDate: '2026-11-20',
+            dueDate: '2026-12-04', // Overdue relative to 2026-12-07 (3 days late!)
+            actualReturnDate: null,
+            depositVerified: true,
+            depositType: 'University ID Card'
+          },
+          {
+            loanId: 'LN-003',
+            studentId: '692600537',
+            bookId: 'BK-106',
+            borrowDate: '2026-12-01',
+            dueDate: '2026-12-15', // Active & within 14-day window
+            actualReturnDate: null,
+            depositVerified: true,
+            depositType: 'Security Cash Deposit'
+          },
+          {
+            loanId: 'LN-004',
+            studentId: '692501056',
+            bookId: 'BK-101',
+            borrowDate: '2026-10-10',
+            dueDate: '2026-10-24',
+            actualReturnDate: '2026-10-22', // Returned on time
+            depositVerified: false,
+            depositType: 'University ID Card'
+          }
+        ]
+      };
+    }
+
+    // Load state from localStorage or initialize fresh
+    let appState = (() => {
+      try {
+        const saved = localStorage.getItem('ecu_lms_state_v2');
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Storage unavailable, using in-memory state.');
+      }
+      return getInitialState();
+    })();
+
+    function saveState() {
+      try {
+        localStorage.setItem('ecu_lms_state_v2', JSON.stringify(appState));
+      } catch (e) {
+        // Ignore storage errors in sandboxed iframes
+      }
+    }
+
+    // Custom Toast Notification Helper (Replaces alert() completely)
+    function showToast(title, message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: {
+          bg: 'bg-emerald-950/95 border-emerald-500/40 text-white',
+          icon: 'fa-circle-check text-emerald-400'
+        },
+        error: {
+          bg: 'bg-rose-950/95 border-rose-500/40 text-white',
+          icon: 'fa-circle-xmark text-rose-400'
+        },
+        warning: {
+          bg: 'bg-amber-950/95 border-amber-500/40 text-white',
+          icon: 'fa-triangle-exclamation text-amber-400'
+        },
+        info: {
+          bg: 'bg-slate-900/95 border-slate-600/40 text-white',
+          icon: 'fa-circle-info text-sky-400'
+        }
+      };
+
+      const style = styles[type] || styles.info;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-xl backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100 ${style.bg}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${style.icon} text-lg mt-0.5 shrink-0"></i>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-extrabold tracking-wide">${title}</p>
+          <p class="text-xs text-slate-200 mt-0.5 leading-relaxed">${message}</p>
+        </div>
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white text-xs p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentElement) {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }
+      }, 5000);
+    }
+
+    // Reset Demo Data to Initial State
+    function resetDemoData() {
+      const currentRole = appState.currentRole;
+      appState = getInitialState();
+      appState.currentRole = currentRole;
+      saveState();
+      syncDateInputs();
+      switchRole(currentRole, true);
+      setActiveTab('search');
+      showToast('Demo Data Reset', 'All Data Stores (D1 Books, D2 Students, D3 Borrowing Records) restored to initial ECU dataset.', 'info');
+    }
+
+    // Role Switcher (NFR-03 Security & Actor Permissions per Use Case Diagram Fig 3.1)
+    function switchRole(role, silent = false) {
+      appState.currentRole = role;
+      saveState();
+
+      const libBtn = document.getElementById('role-librarian-btn');
+      const stuBtn = document.getElementById('role-student-btn');
+      const bannerTitle = document.getElementById('role-banner-title');
+      const bannerDesc = document.getElementById('role-banner-desc');
+      const roleBadge = document.getElementById('role-badge');
+      const bannerIcon = document.getElementById('role-banner-icon');
+      const studentSelectorBox = document.getElementById('student-selector-box');
+      const librarianTabs = document.querySelectorAll('.librarian-only');
+      const overdueSubtext = document.getElementById('overdue-stat-subtext');
+
+      // Borrow/Return labels adapted for actor context
+      const borrowCardTitle = document.querySelector('#borrow-card-title span:last-child');
+      const returnCardTitle = document.querySelector('#return-card-title span:last-child');
+      const depositLabelTitle = document.getElementById('deposit-label-title');
+      const borrowSubmitBtn = document.querySelector('#borrow-submit-btn span');
+      const returnSubmitBtn = document.querySelector('#return-submit-btn span');
+
+      if (role === 'Librarian') {
+        libBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-ecu-crimson text-white shadow-sm';
+        stuBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+        bannerTitle.textContent = 'Librarian Administrative Portal';
+        bannerDesc.textContent = 'Full access to Add Books (UC-01), Search (UC-02), Borrow (UC-03), Return (UC-04), Check Availability (UC-05), and Overdue Reports (UC-06).';
+        roleBadge.textContent = 'Authorized Access (NFR-03)';
+        roleBadge.className = 'text-[11px] font-semibold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full';
+        bannerIcon.innerHTML = '<i class="fa-solid fa-user-shield text-lg"></i>';
+        studentSelectorBox.classList.add('hidden');
+        librarianTabs.forEach(el => el.classList.remove('hidden'));
+        if (overdueSubtext) overdueSubtext.textContent = 'View overdue list →';
+
+        // Unlock Student ID inputs for Librarian to process any student
+        const bStuInput = document.getElementById('borrow-student-id');
+        const rStuInput = document.getElementById('return-student-id');
+        bStuInput.readOnly = false;
+        rStuInput.readOnly = false;
+        bStuInput.classList.remove('bg-slate-100', 'font-bold', 'cursor-not-allowed');
+        rStuInput.classList.remove('bg-slate-100', 'font-bold', 'cursor-not-allowed');
+
+        if (borrowCardTitle) borrowCardTitle.textContent = 'Record Book Borrowing';
+        if (returnCardTitle) returnCardTitle.textContent = 'Record Book Return';
+        if (depositLabelTitle) depositLabelTitle.textContent = 'Student Deposit / University ID Collected *';
+        if (borrowSubmitBtn) borrowSubmitBtn.textContent = 'Confirm Book Borrowing';
+        if (returnSubmitBtn) returnSubmitBtn.textContent = 'Complete Book Return & Release Deposit';
+      } else {
+        stuBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-ecu-crimson text-white shadow-sm';
+        libBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+        bannerTitle.textContent = 'Student Self-Service Portal';
+        bannerDesc.textContent = 'Student Use Cases (Fig 3.1): Search for Book (UC-02), Check Book Availability (UC-05), Borrow Book (UC-03), and Return Book (UC-04).';
+        roleBadge.textContent = 'Student Actor (UC-02 to UC-05)';
+        roleBadge.className = 'text-[11px] font-semibold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full';
+        bannerIcon.innerHTML = '<i class="fa-solid fa-user-graduate text-lg"></i>';
+        studentSelectorBox.classList.remove('hidden');
+        librarianTabs.forEach(el => el.classList.add('hidden'));
+        if (overdueSubtext) overdueSubtext.textContent = 'Librarian access only (UC-06)';
+
+        // Auto-bind Student ID fields to currently selected Student
+        syncActiveStudentUI();
+
+        if (borrowCardTitle) borrowCardTitle.textContent = 'Request & Borrow Book';
+        if (returnCardTitle) returnCardTitle.textContent = 'Return My Borrowed Book';
+        if (depositLabelTitle) depositLabelTitle.textContent = 'I agree to leave my Deposit / University ID *';
+        if (borrowSubmitBtn) borrowSubmitBtn.textContent = 'Submit Borrow Request';
+        if (returnSubmitBtn) returnSubmitBtn.textContent = 'Submit Book Return';
+
+        // Restrict Librarian-only tabs (Add Book, Overdue Report, Data Stores)
+        const allowedStudentTabs = ['search', 'borrow-return'];
+        if (!allowedStudentTabs.includes(appState.activeTab)) {
+          setActiveTab('search');
+        }
+      }
+
+      renderAll();
+      if (!silent) {
+        showToast('Actor Switched', `Active actor switched to ${role}. Permissions updated per Use Case Diagram (Fig 3.1).`, 'info');
+      }
+    }
+
+    // Handle Active Student Dropdown Change in Student Mode
+    function handleActiveStudentChange(studentId) {
+      appState.activeStudentId = studentId;
+      saveState();
+      syncActiveStudentUI();
+      renderAll();
+      const stu = appState.students.find(s => s.id === studentId);
+      if (stu) {
+        showToast('Student Profile Selected', `Logged in as ${stu.name} (${stu.id}) • ${stu.borrowedCount}/3 active books.`, 'info');
+      }
+    }
+
+    // Sync Student Selector Dropdown & Auto-fill Borrow/Return Student IDs in Student Mode
+    function syncActiveStudentUI() {
+      const selectEl = document.getElementById('active-student-select');
+      if (!selectEl) return;
+
+      // Ensure activeStudentId exists in D2
+      if (!appState.students.some(s => s.id === appState.activeStudentId) && appState.students.length > 0) {
+        appState.activeStudentId = appState.students[0].id;
+      }
+
+      selectEl.innerHTML = appState.students
+        .map(s => `<option value="${s.id}" ${s.id === appState.activeStudentId ? 'selected' : ''}>${s.name} (${s.id})</option>`)
+        .join('');
+
+      const activeStu = appState.students.find(s => s.id === appState.activeStudentId);
+      const quotaBadge = document.getElementById('active-student-quota-badge');
+      if (activeStu && quotaBadge) {
+        quotaBadge.textContent = `${activeStu.borrowedCount} / 3 Books`;
+        quotaBadge.className = activeStu.borrowedCount >= 3
+          ? 'text-[11px] font-extrabold bg-rose-500/20 text-rose-200 border border-rose-400/30 px-2 py-0.5 rounded-md'
+          : 'text-[11px] font-extrabold bg-sky-500/20 text-sky-200 border border-sky-400/30 px-2 py-0.5 rounded-md';
+      }
+
+      if (appState.currentRole === 'Student' && activeStu) {
+        const bStuInput = document.getElementById('borrow-student-id');
+        const rStuInput = document.getElementById('return-student-id');
+        bStuInput.value = activeStu.id;
+        rStuInput.value = activeStu.id;
+        bStuInput.readOnly = true;
+        rStuInput.readOnly = true;
+        bStuInput.classList.add('bg-slate-100', 'font-bold', 'cursor-not-allowed');
+        rStuInput.classList.add('bg-slate-100', 'font-bold', 'cursor-not-allowed');
+        updateBorrowPreviews();
+      }
+    }
+
+    // Overdue KPI Card click handler
+    function handleOverdueCardClick() {
+      if (appState.currentRole === 'Librarian') {
+        setActiveTab('overdue');
+      } else {
+        showToast('Librarian Only (UC-06)', 'Display Overdue Books report is restricted to the Librarian role per Use Case Diagram Fig 3.1.', 'warning');
+      }
+    }
+
+    // Tab Switching
+    function setActiveTab(tabId) {
+      const librarianOnlyTabs = ['add-book', 'overdue', 'datastores'];
+      if (appState.currentRole === 'Student' && librarianOnlyTabs.includes(tabId)) {
+        showToast('Access Denied (NFR-03)', 'Only an authorized Librarian can access Add New Book (UC-01), Overdue Books (UC-06), or Data Stores.', 'error');
+        return;
+      }
+
+      appState.activeTab = tabId;
+      saveState();
+
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+      const targetPanel = document.getElementById(`tab-${tabId}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'tab-btn ' + (btn.classList.contains('librarian-only') ? 'librarian-only ' : '') + 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-ecu-crimson text-white shadow-sm';
+        } else {
+          btn.className = 'tab-btn ' + (btn.classList.contains('librarian-only') ? 'librarian-only ' : '') + 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100';
+        }
+      });
+
+      renderAll();
+    }
+
+    // Synchronize System Date & Form Default Dates
+    function syncDateInputs() {
+      const sysInput = document.getElementById('system-date-input');
+      sysInput.value = appState.systemDate;
+
+      const borrowDateInput = document.getElementById('borrow-date');
+      borrowDateInput.value = appState.systemDate;
+      updateCalculatedReturnDate();
+
+      const actualReturnInput = document.getElementById('actual-return-date');
+      actualReturnInput.value = appState.systemDate;
+
+      const overdueRef = document.getElementById('overdue-ref-date');
+      if (overdueRef) overdueRef.textContent = appState.systemDate;
+    }
+
+    // Automatic +14 Days Return Date Calculation (Section 3.1.5 & UC-03 Step 4)
+    function updateCalculatedReturnDate() {
+      const borrowDate = document.getElementById('borrow-date').value;
+      const dueDateInput = document.getElementById('return-due-date');
+      if (borrowDate) {
+        dueDateInput.value = addDays(borrowDate, 14);
+      } else {
+        dueDateInput.value = '';
+      }
+    }
+
+    // Advance System Date helper to demonstrate Overdue Books
+    function advanceSystemDate(days) {
+      appState.systemDate = addDays(appState.systemDate, days);
+      saveState();
+      syncDateInputs();
+      renderAll();
+      showToast('System Date Updated', `Simulated date advanced by +${days} days to ${appState.systemDate}. Overdue checks refreshed.`, 'warning');
+    }
+
+    // Get Overdue Active Loans (UC-06)
+    function getOverdueLoans() {
+      return appState.borrowingRecords.filter(rec => {
+        if (rec.actualReturnDate !== null) return false;
+        return diffDays(appState.systemDate, rec.dueDate) > 0;
+      });
+    }
+
+    // Update Summary Stats Dashboard
+    function renderStats() {
+      const totalBooks = appState.books.length;
+      const availableBooks = appState.books.filter(b => b.status === 'Available').length;
+      const borrowedBooks = appState.books.filter(b => b.status === 'Borrowed').length;
+      const overdueCount = getOverdueLoans().length;
+
+      document.getElementById('stat-total-books').textContent = totalBooks;
+      document.getElementById('stat-available-books').textContent = availableBooks;
+      document.getElementById('stat-borrowed-books').textContent = borrowedBooks;
+      document.getElementById('stat-overdue-books').textContent = overdueCount;
+      document.getElementById('nav-overdue-badge').textContent = overdueCount;
+    }
+
+    // =========================================================================
+    // UC-02 / UC-05 / UC-07: Search Books & Check Availability
+    // =========================================================================
+    function clearSearch() {
+      document.getElementById('book-search-input').value = '';
+      document.getElementById('status-filter').value = 'ALL';
+      renderBooksCatalog();
+    }
+
+    function quickPrepareBorrow(bookId) {
+      setActiveTab('borrow-return');
+      const bookInput = document.getElementById('borrow-book-id');
+      bookInput.value = bookId;
+      if (appState.currentRole === 'Student') {
+        document.getElementById('borrow-student-id').value = appState.activeStudentId;
+      }
+      updateBorrowPreviews();
+      bookInput.focus();
+      showToast('Book Selected (UC-03)', `Book ${bookId} pre-filled in the Borrow form.`, 'info');
+    }
+
+    function quickPrepareReturn(bookId) {
+      setActiveTab('borrow-return');
+      const activeLoan = appState.borrowingRecords.find(r => r.bookId === bookId && r.actualReturnDate === null);
+      document.getElementById('return-book-id').value = bookId;
+      if (activeLoan) {
+        document.getElementById('return-student-id').value = activeLoan.studentId;
+      } else if (appState.currentRole === 'Student') {
+        document.getElementById('return-student-id').value = appState.activeStudentId;
+      }
+      document.getElementById('actual-return-date').value = appState.systemDate;
+      showToast('Return Pre-filled (UC-04)', `Return details for ${bookId} loaded. Confirm to complete return.`, 'info');
+    }
+
+    function renderBooksCatalog() {
+      const query = document.getElementById('book-search-input').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('status-filter').value;
+      const clearBtn = document.getElementById('clear-search-btn');
+      const tableWrapper = document.getElementById('books-table-wrapper');
+      const tbody = document.getElementById('books-table-body');
+      const noResults = document.getElementById('no-results-state');
+
+      if (query || statusFilter !== 'ALL') {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      const filtered = appState.books.filter(book => {
+        const matchesQuery =
+          !query ||
+          book.id.toLowerCase().includes(query) ||
+          book.title.toLowerCase().includes(query) ||
+          book.author.toLowerCase().includes(query);
+        const matchesStatus = statusFilter === 'ALL' || book.status === statusFilter;
+        return matchesQuery && matchesStatus;
+      });
+
+      if (filtered.length === 0) {
+        tableWrapper.classList.add('hidden');
+        noResults.classList.remove('hidden');
+        return;
+      }
+
+      tableWrapper.classList.remove('hidden');
+      noResults.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(book => {
+        const isAvailable = book.status === 'Available';
+        const activeLoan = !isAvailable
+          ? appState.borrowingRecords.find(r => r.bookId === book.id && r.actualReturnDate === null)
+          : null;
+
+        let actionHtml = '';
+        if (isAvailable) {
+          actionHtml = `
+            <button onclick="quickPrepareBorrow('${book.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ecu-crimson hover:bg-ecu-crimsonDark text-white text-xs font-semibold rounded-lg shadow-sm transition">
+              <i class="fa-solid fa-hand-holding-hand"></i>
+              <span>Borrow</span>
+            </button>
+          `;
+        } else if (appState.currentRole === 'Librarian') {
+          actionHtml = `
+            <button onclick="quickPrepareReturn('${book.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>Return Book</span>
+            </button>
+          `;
+        } else if (activeLoan && activeLoan.studentId === appState.activeStudentId) {
+          actionHtml = `
+            <button onclick="quickPrepareReturn('${book.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>Return My Book</span>
+            </button>
+          `;
+        } else {
+          actionHtml = `<span class="text-xs text-slate-400 italic">Borrowed by another student</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-800">${book.id}</td>
+            <td class="py-3.5 px-4 font-semibold text-slate-900">${book.title}</td>
+            <td class="py-3.5 px-4 text-slate-600">${book.author}</td>
+            <td class="py-3.5 px-4">
+              ${isAvailable
+                ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Available</span>'
+                : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>Borrowed${activeLoan ? ` (Due ${activeLoan.dueDate})` : ''}</span>`
+              }
+            </td>
+            <td class="py-3.5 px-4 text-right">${actionHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // UC-03 / FR-03: Borrow Book
+    // =========================================================================
+    function handleBorrowBook(e) {
+      e.preventDefault();
+
+      const studentId = appState.currentRole === 'Student'
+        ? appState.activeStudentId
+        : document.getElementById('borrow-student-id').value.trim();
+      const bookId = document.getElementById('borrow-book-id').value.trim().toUpperCase();
+      const borrowDate = document.getElementById('borrow-date').value;
+      const dueDate = addDays(borrowDate, 14);
+      const depositType = document.getElementById('deposit-type').value;
+      const depositVerified = document.getElementById('deposit-verified').checked;
+
+      // 2a. Student ID or Book ID not found
+      const student = appState.students.find(s => s.id === studentId);
+      if (!student) {
+        showToast('UC-03 Error (2a): Student Not Found', `Student ID "${studentId}" is not registered in Data Store D2.`, 'error');
+        return;
+      }
+
+      const book = appState.books.find(b => b.id.toUpperCase() === bookId);
+      if (!book) {
+        showToast('UC-03 Error (2a): Book Not Found', `Book ID "${bookId}" does not exist in Data Store D1.`, 'error');
+        return;
+      }
+
+      // 3a. Book is not available (UC-05 check)
+      if (book.status !== 'Available') {
+        showToast('UC-03 Error (3a): Book Unavailable', `"${book.title}" (${book.id}) is currently borrowed.`, 'error');
+        return;
+      }
+
+      // 3b. Student already has 3 borrowed books (Library Rule)
+      if (student.borrowedCount >= 3) {
+        showToast('UC-03 Error (3b): Loan Limit Reached', `${student.name} already has 3 borrowed books (maximum allowed).`, 'error');
+        return;
+      }
+
+      if (!depositVerified) {
+        showToast('Policy Requirement (Section 1.2)', 'Deposit / University ID verification is required before borrowing.', 'warning');
+        return;
+      }
+
+      // Update D1 (Books), D2 (Students), and D3 (Borrowing Records)
+      book.status = 'Borrowed';
+      student.borrowedCount += 1;
+      const nextNum = String(appState.borrowingRecords.length + 1).padStart(3, '0');
+      appState.borrowingRecords.unshift({
+        loanId: `LN-${nextNum}`,
+        studentId: student.id,
+        bookId: book.id,
+        borrowDate,
+        dueDate,
+        actualReturnDate: null,
+        depositVerified: true,
+        depositType
+      });
+
+      saveState();
+      document.getElementById('borrow-book-id').value = '';
+      document.getElementById('deposit-verified').checked = false;
+      updateBorrowPreviews();
+      renderAll();
+      showToast(
+        'Borrowing Confirmation (UC-03)',
+        `"${book.title}" borrowed by ${student.name}. Due Date: ${dueDate} (+14 days). Deposit held: ${depositType}.`,
+        'success'
+      );
+    }
+
+    // =========================================================================
+    // UC-04 / FR-04: Return Book
+    // =========================================================================
+    function handleReturnBook(e) {
+      e.preventDefault();
+
+      const studentId = appState.currentRole === 'Student'
+        ? appState.activeStudentId
+        : document.getElementById('return-student-id').value.trim();
+      const bookId = document.getElementById('return-book-id').value.trim().toUpperCase();
+      const actualReturnDate = document.getElementById('actual-return-date').value;
+
+      const book = appState.books.find(b => b.id.toUpperCase() === bookId);
+      if (!book) {
+        showToast('UC-04 Error: Book Not Found', `Book ID "${bookId}" does not exist in Data Store D1.`, 'error');
+        return;
+      }
+
+      // 3a. Find active borrowing record
+      const loanIndex = appState.borrowingRecords.findIndex(
+        r => r.bookId.toUpperCase() === bookId && r.studentId === studentId && r.actualReturnDate === null
+      );
+
+      if (loanIndex === -1) {
+        showToast(
+          'UC-04 Error (3a): No Active Loan Found',
+          `No active borrowing record found for Book "${bookId}" under Student ID "${studentId}".`,
+          'error'
+        );
+        return;
+      }
+
+      const loan = appState.borrowingRecords[loanIndex];
+      const daysLate = diffDays(actualReturnDate, loan.dueDate);
+
+      // Update D3 (Borrowing Records), D1 (Books), and D2 (Students)
+      loan.actualReturnDate = actualReturnDate;
+      loan.depositVerified = false;
+      book.status = 'Available';
+
+      const student = appState.students.find(s => s.id === studentId);
+      if (student && student.borrowedCount > 0) {
+        student.borrowedCount -= 1;
+      }
+
+      saveState();
+      document.getElementById('return-book-id').value = '';
+      renderAll();
+
+      // 4a. Returned after due date warning vs normal confirmation
+      if (daysLate > 0) {
+        showToast(
+          `Return Recorded — LATE (${daysLate} Days Overdue)`,
+          `Book "${book.title}" returned ${daysLate} day(s) past due date (${loan.dueDate}). Status restored to Available & ${loan.depositType} released.`,
+          'warning'
+        );
+      } else {
+        showToast(
+          'Return Confirmation (UC-04)',
+          `Book "${book.title}" returned on time. Status restored to Available & ${loan.depositType} released.`,
+          'success'
+        );
+      }
+    }
+
+    // =========================================================================
+    // UC-06 / FR-06: Display Overdue Books (Librarian Only)
+    // =========================================================================
+    function renderOverdueBooks() {
+      const overdueList = getOverdueLoans();
+      const wrapper = document.getElementById('overdue-table-wrapper');
+      const tbody = document.getElementById('overdue-table-body');
+      const emptyState = document.getElementById('no-overdue-state');
+
+      if (overdueList.length === 0) {
+        wrapper.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = overdueList.map(loan => {
+        const book = appState.books.find(b => b.id === loan.bookId);
+        const student = appState.students.find(s => s.id === loan.studentId);
+        const daysOverdue = diffDays(appState.systemDate, loan.dueDate);
+
+        return `
+          <tr class="hover:bg-rose-50/60 transition">
+            <td class="py-3.5 px-4">
+              <span class="font-mono text-xs font-bold text-rose-700 block">${loan.bookId}</span>
+              <span class="font-semibold text-slate-900">${book ? book.title : 'Unknown Book'}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="font-semibold text-slate-900 block">${student ? student.name : 'Unknown Student'}</span>
+              <span class="font-mono text-xs text-slate-500">${loan.studentId}</span>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-600">${loan.borrowDate}</td>
+            <td class="py-3.5 px-4 text-xs font-bold text-rose-700">${loan.dueDate}</td>
+            <td class="py-3.5 px-4">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">
+                <i class="fa-solid fa-clock"></i>
+                ${daysOverdue} day${daysOverdue > 1 ? 's' : ''} late
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              <button onclick="quickPrepareReturn('${loan.bookId}')" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition">
+                Process Return
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // UC-01 / FR-01: Add New Book (Librarian Only)
+    // =========================================================================
+    function handleAddBook(e) {
+      e.preventDefault();
+      if (appState.currentRole !== 'Librarian') {
+        showToast('Access Denied (NFR-03)', 'Only an authorized Librarian can add new books (UC-01).', 'error');
+        return;
+      }
+
+      const id = document.getElementById('new-book-id').value.trim().toUpperCase();
+      const title = document.getElementById('new-book-title').value.trim();
+      const author = document.getElementById('new-book-author').value.trim();
+
+      // Alternative Flow 3a: Missing required fields
+      if (!id || !title || !author) {
+        showToast('UC-01 Error (3a): Missing Information', 'Please enter Book ID, Book Title, and Author Name.', 'error');
+        return;
+      }
+
+      // Alternative Flow 3b: Duplicate Book ID
+      if (appState.books.some(b => b.id.toUpperCase() === id)) {
+        showToast('UC-01 Error (3b): Duplicate Book ID', `Book ID "${id}" already exists in Data Store D1.`, 'error');
+        return;
+      }
+
+      appState.books.unshift({
+        id,
+        title,
+        author,
+        status: 'Available'
+      });
+
+      saveState();
+      document.getElementById('add-book-form').reset();
+      renderAll();
+      showToast('Transaction Confirmation (UC-01)', `"${title}" (${id}) added to Data Store D1 with status Available.`, 'success');
+    }
+
+    // =========================================================================
+    // DATA STORES VIEW & STUDENT REGISTRATION (D1, D2, D3)
+    // =========================================================================
+    function handleAddStudent(e) {
+      e.preventDefault();
+      const id = document.getElementById('new-student-id').value.trim();
+      const name = document.getElementById('new-student-name').value.trim();
+
+      if (!id || !name) {
+        showToast('Missing Student Info', 'Please enter both Student ID and Full Name.', 'error');
+        return;
+      }
+
+      if (appState.students.some(s => s.id === id)) {
+        showToast('Duplicate Student ID', `Student ID "${id}" already exists in Data Store D2.`, 'error');
+        return;
+      }
+
+      appState.students.unshift({
+        id,
+        name,
+        borrowedCount: 0
+      });
+
+      saveState();
+      document.getElementById('add-student-form').reset();
+      renderAll();
+      showToast('Student Registered (D2)', `${name} (${id}) added to Data Store D2.`, 'success');
+    }
+
+    function renderDataStoresAndHelpers() {
+      // Datalists for Borrow & Return inputs
+      const studentsDatalist = document.getElementById('students-datalist');
+      studentsDatalist.innerHTML = appState.students
+        .map(s => `<option value="${s.id}">${s.name} (${s.borrowedCount}/3 books)</option>`)
+        .join('');
+
+      const booksDatalist = document.getElementById('books-datalist');
+      if (booksDatalist) {
+        booksDatalist.innerHTML = appState.books
+          .filter(b => b.status === 'Available')
+          .map(b => `<option value="${b.id}">${b.title} (${b.author})</option>`)
+          .join('');
+      }
+
+      const borrowedBooksDatalist = document.getElementById('borrowed-books-datalist');
+      if (borrowedBooksDatalist) {
+        const candidateLoans = appState.currentRole === 'Student'
+          ? appState.borrowingRecords.filter(r => r.actualReturnDate === null && r.studentId === appState.activeStudentId)
+          : appState.borrowingRecords.filter(r => r.actualReturnDate === null);
+        borrowedBooksDatalist.innerHTML = candidateLoans
+          .map(r => {
+            const b = appState.books.find(book => book.id === r.bookId);
+            return `<option value="${r.bookId}">${b ? b.title : r.bookId} (Due: ${r.dueDate})</option>`;
+          })
+          .join('');
+      }
+
+      // Quick Active Loans list in Borrow/Return Tab (Scoped to Active Student in Student Mode)
+      const quickLoansHeading = document.getElementById('active-loans-list-heading');
+      const quickLoansContainer = document.getElementById('quick-active-loans');
+      const allActiveLoans = appState.borrowingRecords.filter(r => r.actualReturnDate === null);
+      const visibleLoans = appState.currentRole === 'Student'
+        ? allActiveLoans.filter(r => r.studentId === appState.activeStudentId)
+        : allActiveLoans;
+
+      if (quickLoansHeading) {
+        quickLoansHeading.textContent = appState.currentRole === 'Student'
+          ? 'My Currently Borrowed Books (One-Click Return)'
+          : 'Currently Active Loans (Quick Fill)';
+      }
+
+      if (visibleLoans.length === 0) {
+        quickLoansContainer.innerHTML = appState.currentRole === 'Student'
+          ? `<p class="text-xs text-slate-400 italic">You have no active borrowed books right now.</p>`
+          : `<p class="text-xs text-slate-400 italic">No active borrowed books at the moment.</p>`;
+      } else {
+        quickLoansContainer.innerHTML = visibleLoans.map(loan => {
+          const book = appState.books.find(b => b.id === loan.bookId);
+          const student = appState.students.find(s => s.id === loan.studentId);
+          const isLate = diffDays(appState.systemDate, loan.dueDate) > 0;
+          return `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div class="min-w-0 pr-2">
+                <p class="font-bold text-slate-800 truncate">${loan.bookId}: ${book ? book.title : ''}</p>
+                <p class="text-slate-500 truncate">Student: ${student ? student.name : loan.studentId} • Due: <span class="${isLate ? 'text-rose-600 font-bold' : ''}">${loan.dueDate}${isLate ? ' (OVERDUE)' : ''}</span></p>
+              </div>
+              <button type="button" onclick="quickPrepareReturn('${loan.bookId}')" class="shrink-0 px-2.5 py-1 bg-white hover:bg-sky-600 text-sky-700 hover:text-white border border-slate-200 rounded-lg font-semibold transition">
+                ${appState.currentRole === 'Student' ? 'Return Now' : 'Fill Return'}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Data Store D2 Table
+      document.getElementById('d2-count-badge').textContent = `${appState.students.length} Students`;
+      document.getElementById('students-table-body').innerHTML = appState.students.map(s => {
+        const atLimit = s.borrowedCount >= 3;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700">${s.id}</td>
+            <td class="py-3 px-4 font-semibold text-slate-900">${s.name}</td>
+            <td class="py-3 px-4">
+              <span class="font-bold ${atLimit ? 'text-rose-600' : 'text-slate-800'}">${s.borrowedCount}</span>
+              <span class="text-slate-400 text-xs">/ 3 max</span>
+            </td>
+            <td class="py-3 px-4">
+              ${atLimit
+                ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Limit Reached</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Can Borrow</span>'
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Data Store D3 Table
+      document.getElementById('d3-count-badge').textContent = `${appState.borrowingRecords.length} Records`;
+      document.getElementById('records-table-body').innerHTML = appState.borrowingRecords.map(rec => {
+        const book = appState.books.find(b => b.id === rec.bookId);
+        const student = appState.students.find(s => s.id === rec.studentId);
+        const isReturned = rec.actualReturnDate !== null;
+        const isOverdue = !isReturned && diffDays(appState.systemDate, rec.dueDate) > 0;
+
+        let badge = '';
+        if (isReturned) {
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Returned</span>`;
+        } else if (isOverdue) {
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Overdue</span>`;
+        } else {
+          badge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Active Loan</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700">${rec.loanId}</td>
+            <td class="py-3 px-4 text-xs">
+              <span class="font-bold text-slate-800 block">${student ? student.name : rec.studentId}</span>
+              <span class="text-slate-400 font-mono">${rec.studentId}</span>
+            </td>
+            <td class="py-3 px-4 text-xs">
+              <span class="font-bold text-slate-800 block">${book ? book.title : rec.bookId}</span>
+              <span class="text-slate-400 font-mono">${rec.bookId}</span>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-600">${rec.borrowDate}</td>
+            <td class="py-3 px-4 text-xs font-semibold text-slate-800">${rec.dueDate}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">${rec.actualReturnDate || '—'}</td>
+            <td class="py-3 px-4">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Live Form Input Previews for Borrow Form
+    function updateBorrowPreviews() {
+      const sId = document.getElementById('borrow-student-id').value.trim();
+      const sPrev = document.getElementById('borrow-student-preview');
+      const student = appState.students.find(s => s.id === sId);
+      if (student) {
+        sPrev.innerHTML = `<span class="font-semibold text-slate-800">${student.name}</span> • Current loans: <strong class="${student.borrowedCount >= 3 ? 'text-rose-600' : 'text-emerald-600'}">${student.borrowedCount}/3</strong>`;
+      } else if (sId) {
+        sPrev.innerHTML = `<span class="text-rose-600 font-medium">Student ID not found in Data Store D2.</span>`;
+      } else {
+        sPrev.textContent = 'Select a registered ECU student (Max 3 books allowed).';
+      }
+
+      const bId = document.getElementById('borrow-book-id').value.trim().toUpperCase();
+      const bPrev = document.getElementById('borrow-book-preview');
+      const book = appState.books.find(b => b.id.toUpperCase() === bId);
+      if (book) {
+        bPrev.innerHTML = `<span class="font-semibold text-slate-800">${book.title}</span> • Status: <strong class="${book.status === 'Available' ? 'text-emerald-600' : 'text-rose-600'}">${book.status}</strong>`;
+      } else if (bId) {
+        bPrev.innerHTML = `<span class="text-rose-600 font-medium">Book ID not found in Data Store D1.</span>`;
+      } else {
+        bPrev.textContent = 'System automatically verifies book availability (UC-05).';
+      }
+    }
+
+    // Master Render Function
+    function renderAll() {
+      syncActiveStudentUI();
+      renderStats();
+      renderBooksCatalog();
+      renderOverdueBooks();
+      renderDataStoresAndHelpers();
+    }
+
+    // Initialization on Window Load
+    window.onload = function () {
+      syncDateInputs();
+
+      // Listen for System Date changes
+      document.getElementById('system-date-input').addEventListener('change', (e) => {
+        if (e.target.value) {
+          appState.systemDate = e.target.value;
+          saveState();
+          syncDateInputs();
+          renderAll();
+          showToast('System Date Changed', `Reference date set to ${appState.systemDate}.`, 'info');
+        }
+      });
+
+      // Listen for live previews on Borrow inputs
+      document.getElementById('borrow-student-id').addEventListener('input', updateBorrowPreviews);
+      document.getElementById('borrow-book-id').addEventListener('input', updateBorrowPreviews);
+
+      switchRole(appState.currentRole, true);
+      setActiveTab(appState.activeTab);
+    };
+  </script>
+</body>
+</html>
